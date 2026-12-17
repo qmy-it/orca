@@ -56,6 +56,7 @@ import { openWithReadyStructuredAgentSessionChild } from './structured-agent-ses
 import type { StructuredAgentSessionCaller } from '../host/structured-agent-session-host-types'
 import '../options/structured-agent-session-options-read'
 import { recordStructuredAgentSessionOptionIntent } from '../options/structured-agent-session-option-intent'
+import { setCodexContextWindow } from '../options/codex-context-window'
 import { confirmIdleStructuredAgentSessionOption } from '../options/structured-agent-session-idle-option'
 import { applyStructuredAgentSessionPermissionPick } from '../options/structured-agent-session-live-permission'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
@@ -239,7 +240,6 @@ export async function setStructuredAgentSessionOption(
   caller: StructuredAgentSessionCaller,
   params: { envelope: AgentSessionMutationEnvelope; key: string; value: string }
 ): Promise<AgentSessionMutationResult<AgentSessionOptionResult>> {
-  const plan = setOptionPlan(params)
   const noChoice =
     caller.readsOptionsWithoutModel === false && params.key === 'model' && params.value === ''
   return mutateStructuredAgentSession(
@@ -247,9 +247,12 @@ export async function setStructuredAgentSessionOption(
     caller,
     params.envelope,
     {
-      ...plan,
+      ...setOptionPlan(params),
       conversationWrite: true,
       run: async (ctx) => {
+        if (params.key === 'contextWindow') {
+          return setCodexContextWindow(context, ctx, params.value)
+        }
         const picked = await recordStructuredAgentSessionOptionIntent(context.deps, ctx, params, {
           readsWithoutModel: caller.readsOptionsWithoutModel !== false
         })

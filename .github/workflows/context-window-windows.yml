@@ -1,0 +1,48 @@
+name: Codex context window · Windows x64
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      ORCA_BUILD_COMMIT: ${{ github.sha }}
+      ORCA_LOCAL_BUILD_VERSION: 1.4.312-context.${{ github.run_number }}
+      JOBS: max
+      NODE_OPTIONS: --max-old-space-size=4096
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/install-mobile-dependencies
+      - run: pnpm test src/main/native-chat/agent-session-wire/options/codex-context-window.test.ts src/main/codex/structured/launch/codex-structured-launch-resolution.test.ts --maxWorkers=2
+      - run: pnpm build:release
+      - run: node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
+      - name: Package unsigned Windows installer
+        run: pnpm exec electron-builder --config config/electron-builder.config.cjs --win nsis --x64 --publish never
+        env:
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: orca-context-windows-x64
+          path: dist/orca-windows-setup.exe
+          if-no-files-found: error
+          compression-level: 0

@@ -294,7 +294,16 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
           {
             id: 'context',
             priority: 0,
-            content: <NativeChatContextUsageRing usage={contextUsage} />
+            content: (
+              <NativeChatContextUsageRing
+                usage={contextUsage}
+                windowOption={sessionOptionsSnapshot.find(
+                  (option) => option.id === 'contextWindow'
+                )}
+                surface={sessionOptionsSurface}
+                working={isWorking}
+              />
+            )
           }
         ]
       : []),

@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import type {
+  SessionOptionDescriptor,
+  SessionOptionsSurface
+} from '../../../../../shared/native-chat/input/native-chat-session-options'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Progress } from '@/components/ui/progress'
 import { useTranslate } from '@/i18n/use-translate'
@@ -94,9 +99,15 @@ function ContextUsageRowList({
 
 /** Composer ring for context-window usage; hover, click, tap, or Enter shows the provider's breakdown. */
 export function NativeChatContextUsageRing({
-  usage
+  usage,
+  windowOption,
+  surface,
+  working
 }: {
   usage: NativeChatContextUsageSummary
+  windowOption?: SessionOptionDescriptor
+  surface?: SessionOptionsSurface | null
+  working?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const { filled, critical, tokens } = contextUsageRingReadout(usage)
@@ -111,6 +122,7 @@ export function NativeChatContextUsageRing({
         percent
       })
   const { open, setOpen, setOpenAfterHover } = useContextCardOpen()
+  const picker = windowOption?.kind.type === 'select' ? windowOption.kind : null
   const rows = keyContextUsageRows(usage.rows)
   const counted = rows.filter(({ row }) => !row.deferred)
   const deferred = rows.filter(({ row }) => row.deferred)
@@ -200,6 +212,55 @@ export function NativeChatContextUsageRing({
               </span>
             </div>
             <Progress value={filled} aria-label={label} className="mt-2 h-1.5" />
+            {picker && windowOption && surface ? (
+              <fieldset className="mt-3 border-t border-border pt-3">
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-xs font-medium">
+                    {t('components.native-chat.contextUsage.window', 'Window for this chat')}
+                  </span>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant={picker.currentValue === 'default' ? 'secondary' : 'ghost'}
+                    aria-pressed={picker.currentValue === 'default'}
+                    disabled={
+                      working || !windowOption.settable || picker.currentValue === 'default'
+                    }
+                    onClick={() => void surface.setOption(windowOption.id, 'default')}
+                  >
+                    {t('components.native-chat.contextUsage.defaultWindow', 'Default')}
+                  </Button>
+                </div>
+                <div className="grid grid-cols-3 gap-1">
+                  {picker.choices
+                    .filter((choice) => choice.value !== 'default')
+                    .map((choice) => (
+                      <Button
+                        key={choice.value}
+                        type="button"
+                        size="xs"
+                        variant={picker.currentValue === choice.value ? 'default' : 'outline'}
+                        aria-pressed={picker.currentValue === choice.value}
+                        disabled={working || !windowOption.settable}
+                        onClick={() => void surface.setOption(windowOption.id, choice.value)}
+                      >
+                        {choice.label}
+                      </Button>
+                    ))}
+                </div>
+                <p className="mt-2 text-2xs text-muted-foreground">
+                  {working
+                    ? t(
+                        'components.native-chat.contextUsage.wait',
+                        'Wait until this chat finishes to change the window.'
+                      )
+                    : t(
+                        'components.native-chat.contextUsage.nextTurn',
+                        'Applies to the next message. The model may limit usable context.'
+                      )}
+                </p>
+              </fieldset>
+            ) : null}
             {counted.length > 0 ? <ContextUsageRowList rows={counted} className="mt-3" /> : null}
             {deferred.length > 0 ? (
               <div className="mt-3 border-t border-border pt-3">

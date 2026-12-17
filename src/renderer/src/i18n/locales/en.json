@@ -24126,6 +24126,10 @@
         "orcaBrowserFailed": "Couldn't open {{value0}} in the Orca Browser"
       },
       "contextUsage": {
+        "window": "Window for this chat",
+        "defaultWindow": "Default",
+        "wait": "Wait until this chat finishes to change the window.",
+        "nextTurn": "Applies to the next message. The model may limit usable context.",
         "label": "Context {{used}} of {{window}} tokens, {{percent}}% used",
         "percentLabel": "Context {{percent}}% used",
         "title": "Context",

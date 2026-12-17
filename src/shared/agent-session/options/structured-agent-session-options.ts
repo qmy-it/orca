@@ -62,6 +62,7 @@ export type StructuredAgentSessionOptionState = AgentSessionChildPermissionField
   defaultsUnsent?: true
   /** The permission mode the host or launch last stated; null shows no picker. */
   permissionMode: string | null
+  contextWindow?: string
   interactionModeSupported?: boolean
   reportedPermissionMode?: string | null
   permissionOwnSupported?: boolean | null
@@ -237,6 +238,7 @@ export function applyStructuredAgentSessionOptions(
         ? result.listedModelIds
         : undefined,
     permissionMode: result.current.permissionMode ?? null,
+    contextWindow: result.current.contextWindow,
     reportedPermissionMode: result.current.reportedPermissionMode
   }
 }
@@ -255,6 +257,9 @@ export function commitStructuredAgentSessionOption(
   }
   if (id === AGENT_CHAT_PERMISSION_MODE_OPTION_ID) {
     return { ...state, permissionMode: value, reportedPermissionMode: undefined }
+  }
+  if (id === 'contextWindow') {
+    return { ...state, contextWindow: value }
   }
   if (!state.catalog && id !== 'interactionMode') {
     return state

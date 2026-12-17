@@ -154,7 +154,9 @@ export function sortNativeChatSessionOptions(
   return snapshot
     .filter(
       (descriptor) =>
-        descriptor.category !== 'model' && descriptor.id !== AGENT_CHAT_PERMISSION_MODE_OPTION_ID
+        descriptor.category !== 'model' &&
+        descriptor.id !== AGENT_CHAT_PERMISSION_MODE_OPTION_ID &&
+        descriptor.id !== 'contextWindow'
     )
     .sort((left, right) => {
       const leftOrder = CATEGORY_ORDER[left.category ?? ''] ?? 3

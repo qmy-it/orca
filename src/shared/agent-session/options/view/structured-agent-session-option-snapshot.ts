@@ -3,6 +3,7 @@ import type {
   CatalogModel,
   CatalogOption
 } from '../catalog-providers/agent-session-option-catalog-types'
+import { codexWindowDescriptor } from '../codex-context-window'
 import {
   nativeChatSessionOptionDescriptors,
   withTrackedNativeChatModel,
@@ -271,6 +272,9 @@ export function structuredAgentSessionOptionSnapshot(
         : option
   )
   const interaction = structuredAgentSessionInteractionDescriptor(state)
+  if (state.record.agent === 'codex' && state.contextWindow !== undefined) {
+    options.push(codexWindowDescriptor(state.contextWindow))
+  }
   return [...options, ...(permission ? [permission] : []), ...(interaction ? [interaction] : [])]
 }
 
@@ -297,7 +301,7 @@ export function canSetStructuredAgentSessionOption(
   if (!interactionReady || pending || (id === 'fastMode' && state.fastModeRestricted)) {
     return false
   }
-  if (id === 'permissionMode' || id === 'interactionMode') {
+  if (id === 'permissionMode' || id === 'interactionMode' || id === 'contextWindow') {
     const descriptor = snapshot.find((entry) => entry.id === id)
     return (
       descriptor?.settable === true &&

@@ -22895,6 +22895,10 @@
         "orcaBrowserFailed": "无法在 Orca 浏览器中打开 {{value0}}"
       },
       "contextUsage": {
+        "window": "本次会话窗口",
+        "defaultWindow": "默认",
+        "wait": "请等本轮结束后再调整窗口。",
+        "nextTurn": "下一条消息生效。实际可用窗口受模型限制。",
         "label": "上下文 {{used}}/{{window}} token，已用 {{percent}}%",
         "title": "上下文",
         "estimated": "根据上一次响应的估算值",

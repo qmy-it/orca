@@ -114,12 +114,14 @@ describe('codexStructuredLaunchPart host-list name reservation', () => {
     const repo = join(root, 'repo')
     const resolve = async (
       readOnly: 'look-around' | null,
-      existingThreadId: string | null = null
+      existingThreadId: string | null = null,
+      options?: Record<string, string>
     ) => {
       const handle = existingThreadId ? codexProviderHandle(existingThreadId) : null
       const record = {
         ...agentSessionRecordFixture(),
         provider: 'codex',
+        options,
         providerHandleChain: handle
           ? [
               {
@@ -175,6 +177,9 @@ describe('codexStructuredLaunchPart host-list name reservation', () => {
     const normal = await resolve(null, 'thr-normal-1')
     expect(normal.launch.ephemeral).toBeUndefined()
     expect(normal.launch.supersedeIfUnsaved).toBeUndefined()
+    expect(normal.launch.threadConfig?.model_context_window).toBeUndefined()
+    const expanded = await resolve(null, 'thr-normal-1', { contextWindow: '500000' })
+    expect(expanded.launch.threadConfig?.model_context_window).toBe(500000)
 
     const starts: Record<string, unknown>[] = []
     const stubConnection = (savedThreads: ReadonlySet<string>) => ({
