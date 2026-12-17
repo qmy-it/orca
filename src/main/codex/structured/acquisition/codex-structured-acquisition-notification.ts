@@ -26,10 +26,12 @@ export function codexAcquisitionNotificationHandler(input: {
   now: () => number
 }): NonNullable<CodexAppServerConnectionHandlers['onNotification']> {
   return (method, params) => {
-    const observedAt = CODEX_RECEIPT_TIMED_METHODS.has(method) ? input.now() : undefined
+    // Preserve sample intervals when a burst waits for journal backpressure.
+    const sample = method === 'item/agentMessage/delta' || method === 'thread/tokenUsage/updated'
+    const observedAt = sample || CODEX_RECEIPT_TIMED_METHODS.has(method) ? input.now() : undefined
     const itemBoundary = method === 'item/started' || method === 'item/completed'
     let dispatchSequenceAtReceipt: number | undefined
-    if (itemBoundary || method === 'turn/started') {
+    if (itemBoundary || method === 'turn/started' || method === 'item/agentMessage/delta') {
       // Replayed frames predate every dispatch in this acquisition.
       dispatchSequenceAtReceipt = isCodexRelayReplay(input.acquisition.connection?.relay)
         ? -1

@@ -63,7 +63,10 @@ const MAX_CONTEXT_PART_BYTES: Record<keyof AgentSessionContextUsage, number> = (
         costUsd: number,
         averageTps: number,
         liveTps: number,
-        sampledMs: number
+        sampledMs: number,
+        measuredTokens: number,
+        reasoningTokens: number,
+        lastTps: number
       },
       categories: Array.from({ length: MAX_CONTEXT_CATEGORIES }, () => ({
         name: text(MAX_CONTEXT_CATEGORY_NAME_CHARS),

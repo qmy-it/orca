@@ -16,22 +16,30 @@ export class CodexSessionMeter {
   private report?: Report
   private totals?: CodexSessionUsage
   private sampledMs = 0
-  private sampledTokens = 0
+  private measuredTokens = 0
+  private lastTps?: number
+  private active?: { id: string; start: number }
   private sample?: { item: string; at: number; tokens: number }
 
   constructor(previous?: AgentSessionContextUsed) {
     if (previous?.kind === 'report' && previous.codexUsage) {
       this.report = previous
       this.totals = previous.codexUsage
-      this.sampledMs = previous.codexUsage.sampledMs
-      this.sampledTokens = ((previous.codexUsage.averageTps ?? 0) * this.sampledMs) / 1000
+      // Older builds persisted estimated samples. Never mix them into measured averages.
+      if (previous.codexUsage.measuredTokens !== undefined) {
+        this.sampledMs = previous.codexUsage.sampledMs
+        this.measuredTokens = previous.codexUsage.measuredTokens
+        this.lastTps = previous.codexUsage.lastTps
+      }
     }
   }
 
   // A cumulative frame can be replayed. Price only the increase, with the request's own tier.
   update(report: Report, params: unknown, model: string | null): void {
     const usage = readRecord(readRecord(params).tokenUsage)
-    const { inputTokens, cachedInputTokens, outputTokens } = readRecord(usage.total)
+    const { inputTokens, cachedInputTokens, outputTokens, reasoningOutputTokens } = readRecord(
+      usage.total
+    )
     if (
       !count(inputTokens) ||
       !count(cachedInputTokens) ||
@@ -72,22 +80,73 @@ export class CodexSessionMeter {
         : cost === null || previous?.costUsd === null
           ? null
           : (previous?.costUsd ?? 0) + cost
-    report.codexUsage = { inputTokens, cachedInputTokens, outputTokens, costUsd, ...this.average() }
+    report.codexUsage = {
+      inputTokens,
+      cachedInputTokens,
+      outputTokens,
+      costUsd,
+      ...(count(reasoningOutputTokens) && reasoningOutputTokens <= outputTokens
+        ? { reasoningTokens: reasoningOutputTokens }
+        : {}),
+      ...this.average()
+    }
     this.report = report
     this.totals = report.codexUsage
   }
 
-  private average(): Pick<CodexSessionUsage, 'sampledMs' | 'averageTps'> {
+  private average() {
     return {
+      measuredTokens: this.measuredTokens,
+      lastTps: this.lastTps,
       sampledMs: this.sampledMs,
-      averageTps: this.sampledMs ? (this.sampledTokens * 1000) / this.sampledMs : null
+      averageTps: this.sampledMs ? (this.measuredTokens * 1000) / this.sampledMs : null
     }
+  }
+
+  item(method: string, params: unknown, at: number): Report | undefined {
+    const { item, startedAtMs, completedAtMs, contentTokenCount } = readRecord(params)
+    const { type, id } = readRecord(item)
+    if (type !== 'agentMessage' || typeof id !== 'string' || !id) {
+      return
+    }
+    if (method === 'item/started') {
+      this.active = count(startedAtMs) ? { id, start: startedAtMs } : undefined
+      return
+    }
+    const active = this.active
+    if (!active || active.id !== id) {
+      return
+    }
+    this.active = undefined
+    this.sample = undefined
+    if (
+      count(contentTokenCount) &&
+      contentTokenCount > 0 &&
+      count(completedAtMs) &&
+      completedAtMs > active.start
+    ) {
+      const duration = completedAtMs - active.start
+      this.measuredTokens += contentTokenCount
+      this.sampledMs += duration
+      this.lastTps = (contentTokenCount * 1000) / duration
+    }
+    if (!this.report || !this.totals) {
+      return
+    }
+    this.totals = { ...this.totals, ...this.average() }
+    this.report = { ...this.report, capturedAt: at, codexUsage: this.totals }
+    return this.report
   }
 
   // Only count new text after the first chunk. Exclude tool pauses and reply boundaries.
   delta(params: unknown, at: number): Report | undefined {
     const { itemId, delta } = readRecord(params)
-    if (typeof itemId !== 'string' || typeof delta !== 'string' || !delta) {
+    if (
+      !this.report?.codexUsage ||
+      typeof itemId !== 'string' ||
+      typeof delta !== 'string' ||
+      !delta
+    ) {
       return
     }
     const sample = this.sample
@@ -103,20 +162,16 @@ export class CodexSessionMeter {
       return
     }
     const liveTps = (sample.tokens * 1000) / elapsed
-    this.sampledTokens += sample.tokens
-    this.sampledMs += elapsed
     this.sample = { item: itemId, at, tokens: 0 }
-    if (this.report?.codexUsage) {
-      return {
-        ...this.report,
-        capturedAt: at,
-        codexUsage: { ...this.report.codexUsage, ...this.average(), liveTps }
-      }
+    return {
+      ...this.report,
+      capturedAt: at,
+      codexUsage: { ...this.report.codexUsage, ...this.average(), liveTps }
     }
-    return undefined
   }
 
   clearReport(): void {
+    this.active = undefined
     this.sample = undefined
     this.report = undefined
   }

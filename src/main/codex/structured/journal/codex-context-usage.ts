@@ -104,7 +104,18 @@ export class CodexContextUsageTracker {
     }
   }
 
-  record(input: CodexContextUsageRecordInput): void {
+  record(input: CodexContextUsageRecordInput, itemMethod?: string): void {
+    if (itemMethod) {
+      const used = this.meter.item(itemMethod, input.params, input.capturedAt)
+      if (used) {
+        const identity = resolveCodexContextTurnIdentity(input)
+        // A completion can precede this turn's first usage frame. Don't copy the prior window.
+        if (identity && this.latestByTurn.has(agentJournalItemKey(identity))) {
+          this.write(input, { used }, identity)
+        }
+      }
+      return
+    }
     const contextUsage = readCodexContextUsage(input.params, input.capturedAt)
     if (!contextUsage) {
       return
@@ -114,7 +125,14 @@ export class CodexContextUsageTracker {
     } else {
       this.meter.clearReport()
     }
-    const identity = resolveCodexContextTurnIdentity(input)
+    this.write(input, contextUsage)
+  }
+
+  private write(
+    input: CodexContextUsageRecordInput,
+    contextUsage: AgentSessionContextUsage,
+    identity = resolveCodexContextTurnIdentity(input)
+  ): void {
     if (!identity || contextUsage.used?.kind !== 'report') {
       if (identity) {
         const turnKey = agentJournalItemKey(identity)
@@ -150,12 +168,6 @@ export class CodexContextUsageTracker {
       return
     }
     this.publishLiveContextUsage(contextUsage)
-  }
-
-  recordPrimary(primaryThreadId: string | null, input: CodexContextUsageRecordInput): void {
-    if (input.threadId === primaryThreadId) {
-      this.record(input)
-    }
   }
 
   settledLifecycle(

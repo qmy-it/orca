@@ -40,6 +40,9 @@ const Used = lazyZodSchema(() =>
           costUsd: TokenCount.nullable(),
           averageTps: TokenCount.nullable(),
           sampledMs: TokenCount,
+          measuredTokens: TokenCount.optional(),
+          reasoningTokens: TokenCount.optional(),
+          lastTps: TokenCount.optional(),
           liveTps: TokenCount.optional()
         })
         .optional(),

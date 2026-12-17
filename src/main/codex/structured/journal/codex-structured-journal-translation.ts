@@ -177,29 +177,29 @@ function createCodexTranslation(
         return CODEX_JOURNAL_ADMITTED
       }
       if (event.type === 'notification') {
-        const streamResult = items.streams.handle(event.threadId, event.method, event.params)
+        const { method, threadId, params } = event
+        const primary = threadId === primaryThreadId
+        const live = primary && !deps.historyImport && event.dispatchSequenceAtReceipt !== -1
+        const streamResult = items.streams.handle(threadId, method, params)
         if (streamResult.handled) {
-          if (
-            streamResult.admission.accepted &&
-            event.threadId === primaryThreadId &&
-            event.method === 'item/agentMessage/delta' &&
-            !deps.historyImport
-          ) {
-            contextUsage.textDelta(event.params, event.observedAt ?? deps.now?.() ?? Date.now())
+          if (live && streamResult.admission.accepted && method === 'item/agentMessage/delta') {
+            contextUsage.textDelta(params, event.observedAt ?? deps.now?.() ?? Date.now())
           }
           return publishActivity(event, streamResult.admission)
         }
-        if (event.method === CODEX_TOKEN_USAGE_METHOD) {
-          const capturedAt = event.observedAt ?? deps.now?.() ?? Date.now()
-          const { threadId, params } = event
+        const usage = method === CODEX_TOKEN_USAGE_METHOD
+        const item = live && (method === 'item/started' || method === 'item/completed')
+        if (usage) {
           compactions.observeUsage(threadId, params)
-          contextUsage.recordPrimary(primaryThreadId, {
-            activeTurns,
-            attributionFor,
-            threadId,
-            params,
-            capturedAt
-          })
+        }
+        if ((primary && usage) || item) {
+          const capturedAt = event.observedAt ?? deps.now?.() ?? Date.now()
+          contextUsage.record(
+            { activeTurns, attributionFor, threadId, params, capturedAt },
+            item ? method : undefined
+          )
+        }
+        if (usage) {
           return publishActivity(event, CODEX_JOURNAL_ADMITTED)
         }
       }

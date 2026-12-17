@@ -49,6 +49,9 @@ export type CodexSessionUsage = {
   costUsd: number | null
   averageTps: number | null
   sampledMs: number
+  measuredTokens?: number
+  reasoningTokens?: number
+  lastTps?: number
   liveTps?: number
 }
 
@@ -118,6 +121,9 @@ function sameContextUsed(
       left.codexUsage?.costUsd === right.codexUsage?.costUsd &&
       left.codexUsage?.averageTps === right.codexUsage?.averageTps &&
       left.codexUsage?.sampledMs === right.codexUsage?.sampledMs &&
+      left.codexUsage?.measuredTokens === right.codexUsage?.measuredTokens &&
+      left.codexUsage?.reasoningTokens === right.codexUsage?.reasoningTokens &&
+      left.codexUsage?.lastTps === right.codexUsage?.lastTps &&
       left.codexUsage?.liveTps === right.codexUsage?.liveTps &&
       left.categories.length === right.categories.length &&
       left.categories.every(

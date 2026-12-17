@@ -8,7 +8,7 @@ import { useContextCardOpen } from './NativeChatContextUsageRing'
 
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
 const tokens = (n: number) => `${n.toLocaleString('en-US')} tok`
-const speed = (n?: number | null) => (n == null ? '—' : `≈${n.toFixed(1)} t/s`)
+const speed = (n?: number | null) => (n == null ? '—' : `${n.toFixed(1)} t/s`)
 
 export function CodexUsageFooter({
   usage,
@@ -32,24 +32,44 @@ export function CodexUsageFooter({
     cachedInputTokens: cached,
     outputTokens: output,
     costUsd,
-    averageTps
+    measuredTokens,
+    reasoningTokens,
+    lastTps,
+    sampledMs
   } = usage
   const live = working && expired !== usage ? usage.liveTps : undefined
+  const average = measuredTokens ? usage.averageTps : null
+  const realtime = live == null ? '—' : `≈${speed(live)}`
   const cost = costUsd === null ? '—' : `$${costUsd.toFixed(3)}`
   const total = input + output
   const title = t('components.native-chat.contextUsage.tokens', 'Session tokens')
-  const rows = [
-    [
-      t('components.native-chat.contextUsage.hit', 'Cache hit'),
-      input ? `${((100 * cached) / input).toFixed(1)}%` : '—'
-    ],
-    [t('components.native-chat.contextUsage.input', 'Uncached input'), tokens(input - cached)],
-    [t('components.native-chat.contextUsage.cached', 'Cache read'), tokens(cached)],
-    [t('components.native-chat.contextUsage.output', 'Total output'), tokens(output)],
-    [t('components.native-chat.contextUsage.cost', 'Estimated API cost'), cost],
-    [t('components.native-chat.contextUsage.live', 'Live text speed'), speed(live)],
-    [t('components.native-chat.contextUsage.average', 'Average text speed'), speed(averageTps)]
-  ]
+  const rows = open
+    ? [
+        [
+          t('components.native-chat.contextUsage.hit', 'Cache hit'),
+          input ? `${((100 * cached) / input).toFixed(1)}%` : '—'
+        ],
+        [t('components.native-chat.contextUsage.input', 'Uncached input'), tokens(input - cached)],
+        [t('components.native-chat.contextUsage.cached', 'Cache read'), tokens(cached)],
+        [t('components.native-chat.contextUsage.output', 'Total output'), tokens(output)],
+        [
+          t('components.native-chat.contextUsage.reasoning', 'Of which reasoning'),
+          reasoningTokens == null ? '—' : tokens(reasoningTokens)
+        ],
+        [t('components.native-chat.contextUsage.cost', 'Estimated API cost'), cost],
+        [
+          t('components.native-chat.contextUsage.measured', 'Measured text'),
+          measuredTokens ? tokens(measuredTokens) : '—'
+        ],
+        [
+          t('components.native-chat.contextUsage.duration', 'Text generation time'),
+          measuredTokens ? `${(sampledMs / 1000).toFixed(3)} s` : '—'
+        ],
+        [t('components.native-chat.contextUsage.live', 'Live text speed'), realtime],
+        [t('components.native-chat.contextUsage.last', 'Last measured speed'), speed(lastTps)],
+        [t('components.native-chat.contextUsage.average', 'Average text speed'), speed(average)]
+      ]
+    : []
   return (
     <div
       className="mt-1 min-w-0 max-w-full pr-3"
@@ -81,7 +101,11 @@ export function CodexUsageFooter({
               {t(
                 'components.native-chat.contextUsage.summary',
                 '{{total}} tokens · {{cost}} · {{speed}}',
-                { total: compact.format(total), cost, speed: speed(live ?? averageTps) }
+                {
+                  total: compact.format(total),
+                  cost,
+                  speed: live == null ? speed(average) : realtime
+                }
               )}
             </span>
           </Button>
