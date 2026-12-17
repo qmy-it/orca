@@ -3,6 +3,7 @@ import type { AgentModelCatalogSource } from '../../agent-model-catalog/agent-mo
 // the session's events go through, and its open begins.
 
 import type { AttachedJournal } from './structured-agent-session-attach'
+import type { StructuredAgentSessionAttachLock } from './structured-agent-session-attach-lock'
 import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { SqlAgentSessionJournal as AgentSessionJournal } from '../../agent-session-journal/journal-sql-store'
 import type { AttachedOwner } from './structured-agent-session-attach-flow'
@@ -19,6 +20,19 @@ import {
   readStructuredRewindRecovery,
   type StructuredRewindRecoveryEvidence
 } from '../rewind/structured-rewind-recovery'
+
+export async function drainPriorSession(
+  context: StructuredAgentSessionAttachContext,
+  sessionId: string,
+  lock: StructuredAgentSessionAttachLock
+): Promise<void> {
+  const barrier = await lock.wait(
+    Promise.resolve(context.runtimeState.currentEventSink(sessionId)?.drained())
+  )
+  if (barrier && !barrier.ok) {
+    throw barrier.error
+  }
+}
 
 export type AttachCandidate = {
   child: StructuredAgentSessionProviderChild

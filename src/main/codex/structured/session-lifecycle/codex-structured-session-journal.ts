@@ -8,6 +8,7 @@ import type { CodexJournalTranslator } from '../journal/codex-structured-journal
 import type { CodexSubagentExecutions } from '../background-work/codex-subagent-executions'
 import type {
   CodexAcquisitionAttempt,
+  CodexSession,
   CodexStructuredSessionAdapterDeps
 } from './codex-structured-session-state'
 import {
@@ -23,6 +24,7 @@ export function createCodexSessionJournalTranslator(input: {
   acquisitionId: string
   deps: CodexStructuredSessionAdapterDeps
   primaryThreadId: () => string | null
+  session: () => CodexSession | undefined
   dispatchEchoes: CodexDispatchEchoes
   subagentExecutions: CodexSubagentExecutions
   prompts: CodexAcquisitionAttempt['window']['prompts']
@@ -39,6 +41,10 @@ export function createCodexSessionJournalTranslator(input: {
         acquisitionId,
         ...(deps.now ? { now: deps.now } : {}),
         primaryThreadId: input.primaryThreadId,
+        usageModel: () => {
+          const session = input.session()
+          return session?.appliedTurnOptions?.model ?? session?.reportedOptions.model ?? null
+        },
         dispatchEchoes,
         dispatchRequestOrigin: (clientMessageId) => dispatchEchoes.requestOrigin(clientMessageId),
         dispatchTurnOpener: (threadId, turnId) => dispatchEchoes.turnOpener(threadId, turnId),

@@ -32,6 +32,17 @@ const Used = lazyZodSchema(() =>
       windowTokens: WindowTokens,
       percentage: z.number().finite(),
       autoCompactAtTokens: TokenCount.optional(),
+      codexUsage: z
+        .object({
+          inputTokens: TokenCount,
+          cachedInputTokens: TokenCount,
+          outputTokens: TokenCount,
+          costUsd: TokenCount.nullable(),
+          averageTps: TokenCount.nullable(),
+          sampledMs: TokenCount,
+          liveTps: TokenCount.optional()
+        })
+        .optional(),
       categories: z
         .array(
           z.object({

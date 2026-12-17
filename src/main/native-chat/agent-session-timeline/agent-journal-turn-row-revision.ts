@@ -56,6 +56,15 @@ const MAX_CONTEXT_PART_BYTES: Record<keyof AgentSessionContextUsage, number> = (
       windowTokens: number,
       percentage: number,
       autoCompactAtTokens: number,
+      codexUsage: {
+        inputTokens: number,
+        cachedInputTokens: number,
+        outputTokens: number,
+        costUsd: number,
+        averageTps: number,
+        liveTps: number,
+        sampledMs: number
+      },
       categories: Array.from({ length: MAX_CONTEXT_CATEGORIES }, () => ({
         name: text(MAX_CONTEXT_CATEGORY_NAME_CHARS),
         tokens: number,

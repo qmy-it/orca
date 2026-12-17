@@ -52,6 +52,7 @@ export type CodexJournalTranslatorDeps = {
   /** Use the journal row identity so replay computes the same settlement key. */
   onUserMessageEcho?: (clientMessageId: string, identity: AgentJournalItemIdentity) => void
   primaryThreadId?: () => string | null
+  usageModel?: () => string | null
   /** Submission origin for one exact client message still awaiting its echo. */
   dispatchEchoes?: CodexDispatchEchoes
   dispatchRequestOrigin?: (clientMessageId: string) => CodexDispatchRequestOrigin | null

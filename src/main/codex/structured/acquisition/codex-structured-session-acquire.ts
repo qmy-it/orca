@@ -103,6 +103,7 @@ export async function acquireCodexStructuredSession(input: {
     acquisitionId: acquisitionGeneration,
     deps,
     primaryThreadId: () => primaryThreadId,
+    session: () => sessions.get(sessionId),
     dispatchEchoes,
     subagentExecutions,
     prompts: acquisition.prompts,

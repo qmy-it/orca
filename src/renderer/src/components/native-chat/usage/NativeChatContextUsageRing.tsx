@@ -25,7 +25,7 @@ const HOVER_OPEN_DELAY_MS = 150
 const HOVER_CLOSE_DELAY_MS = 100
 
 /** Card open state where only mouse hover waits, to open and to close; any explicit change drops a pending hover. */
-function useContextCardOpen(): {
+export function useContextCardOpen(): {
   open: boolean
   setOpen: (next: boolean) => void
   setOpenAfterHover: (next: boolean) => void

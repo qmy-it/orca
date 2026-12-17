@@ -22895,6 +22895,15 @@
         "orcaBrowserFailed": "无法在 Orca 浏览器中打开 {{value0}}"
       },
       "contextUsage": {
+        "summary": "{{total}} tokens · {{cost}} · {{speed}}",
+        "tokens": "会话 Token 用量",
+        "hit": "缓存命中",
+        "input": "未缓存输入",
+        "cached": "缓存读取",
+        "output": "输出合计",
+        "cost": "预估 API 费用",
+        "live": "实时正文速度",
+        "average": "平均正文速度",
         "window": "本次会话窗口",
         "defaultWindow": "默认",
         "wait": "请等本轮结束后再调整窗口。",

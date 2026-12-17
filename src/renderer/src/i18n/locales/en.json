@@ -24126,6 +24126,15 @@
         "orcaBrowserFailed": "Couldn't open {{value0}} in the Orca Browser"
       },
       "contextUsage": {
+        "summary": "{{total}} tokens · {{cost}} · {{speed}}",
+        "tokens": "Session tokens",
+        "hit": "Cache hit",
+        "input": "Uncached input",
+        "cached": "Cache read",
+        "output": "Total output",
+        "cost": "Estimated API cost",
+        "live": "Live text speed",
+        "average": "Average text speed",
         "window": "Window for this chat",
         "defaultWindow": "Default",
         "wait": "Wait until this chat finishes to change the window.",

@@ -33,7 +33,7 @@ jobs:
             mobile/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/install-mobile-dependencies
-      - run: pnpm test src/main/native-chat/agent-session-wire/options/codex-context-window.test.ts src/main/codex/structured/launch/codex-structured-launch-resolution.test.ts --maxWorkers=2
+      - run: pnpm test src/main/native-chat/agent-session-wire/options/codex-context-window.test.ts src/main/codex/structured/launch/codex-structured-launch-resolution.test.ts src/main/codex/structured/journal/codex-session-meter.test.ts src/main/native-chat/agent-session-timeline/turn-context-usage-throttle.test.ts --maxWorkers=2
       - run: pnpm build:release
       - run: node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
       - name: Package unsigned Windows installer
