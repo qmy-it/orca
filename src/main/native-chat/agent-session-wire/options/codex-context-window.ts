@@ -14,9 +14,24 @@ import { isQueuedAgentJournalSubmission } from '../../../../shared/agent-session
 export async function setCodexContextWindow(
   context: StructuredAgentSessionMutationContext,
   ctx: AgentSessionTurnContext,
-  value: string
+  { value, envelope }: { value: string; envelope: { expectedRuntimeFence?: number | null } }
 ): Promise<TurnOutcome<AgentSessionOptionResult>> {
   const { sessionId, journal } = ctx
+  const current = context.deps.store.getRecord(sessionId)
+  if (
+    current?.providerSwitchedAtFence !== undefined &&
+    envelope.expectedRuntimeFence != null &&
+    envelope.expectedRuntimeFence < current.providerSwitchedAtFence
+  ) {
+    return {
+      ok: false,
+      refusal: refuse(
+        'agent_session_checkpoint_stale',
+        { reason: 'fenceStale', currentFence: current.lease.runtimeFence },
+        'The chat switched agents; pick an option for the current agent.'
+      )
+    }
+  }
   const reject = (message: string) => ({
     ok: false as const,
     refusal: refuse('agent_session_operation_invalid', { reason: 'optionRejected' }, message)
@@ -27,7 +42,7 @@ export async function setCodexContextWindow(
   const session = context.sessions.get(sessionId)
   const child = session?.child
   const key = 'contextWindow'
-  if ((ctx.persistedOptions?.[key] ?? 'default') !== value) {
+  if ((current?.options?.[key] ?? 'default') !== value) {
     const unchanged =
       session && child ? unchangedStructuredAgentSessionChild(session, child) : undefined
     const busy = () =>

@@ -33,6 +33,9 @@ it('retires only an idle child for a window change and preserves the pick across
     expect(sessions.get(SESSION)?.child).toBeNull()
     expect(record().options?.contextWindow).toBe('500000')
     expect(record().providerHandleChain).toEqual(original)
+    expect(await pick('default')).toMatchObject({ ok: true })
+    expect(record().options?.contextWindow).toBeUndefined()
+    expect(await pick('500000')).toMatchObject({ ok: true })
     await rig.workingSend({ fence: record().lease.runtimeFence })
     expect(record().providerHandleChain.at(-1)?.handle.nativeId).toBe(
       original.at(-1)?.handle.nativeId

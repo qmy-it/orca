@@ -251,7 +251,7 @@ export async function setStructuredAgentSessionOption(
       conversationWrite: true,
       run: async (ctx) => {
         if (params.key === 'contextWindow') {
-          return setCodexContextWindow(context, ctx, params.value)
+          return setCodexContextWindow(context, ctx, params)
         }
         const picked = await recordStructuredAgentSessionOptionIntent(context.deps, ctx, params, {
           readsWithoutModel: caller.readsOptionsWithoutModel !== false
