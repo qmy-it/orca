@@ -5,15 +5,24 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
+  orcad-template:
+    uses: ./.github/workflows/qualified-orcad-template.yml
+    with:
+      ref: ${{ github.sha }}
+      standalone_bun: ${{ vars.ORCA_ORCAD_STANDALONE_BUN == 'true' }}
+      reuse_windows_prebuild_cache: true
+
   windows:
+    needs: orcad-template
     runs-on: windows-2022
     timeout-minutes: 90
     env:
       ORCA_BACKGROUND_LAUNCH: '1'
       ORCA_BUILD_COMMIT: ${{ github.sha }}
-      ORCA_LOCAL_BUILD_VERSION: 1.4.312-context.${{ github.run_number }}
+      ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
       JOBS: max
       NODE_OPTIONS: --max-old-space-size=4096
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -31,15 +40,48 @@ jobs:
           cache-dependency-path: |
             pnpm-lock.yaml
             mobile/pnpm-lock.yaml
+      - name: Use the checked-out release version
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          "ORCA_LOCAL_BUILD_VERSION=$version-context.$env:GITHUB_RUN_NUMBER" >> $env:GITHUB_ENV
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/install-mobile-dependencies
       - run: pnpm test src/main/native-chat/agent-session-wire/options/codex-context-window.test.ts src/main/codex/structured/launch/codex-structured-launch-resolution.test.ts src/main/codex/structured/journal/codex-session-meter.test.ts src/main/native-chat/agent-session-timeline/turn-context-usage-throttle.test.ts --maxWorkers=2
       - run: pnpm build:release
+      - uses: actions/download-artifact@v8
+        with:
+          name: orcad-template
+          path: out/orcad-template
+      - name: Check the missing-template guard and the merged server payload
+        run: |
+          node -e "const t=require('./config/scripts/orcad-distribution/template/packaged-orcad-template.cjs'); require('node:assert/strict').throws(()=>t.assertOrcadTemplateBuilt('missing-template-test'), /ORCA_REQUIRE_ORCAD_TEMPLATE=1 but .* is missing/); t.assertOrcadTemplateBuilt()"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node -e "require('./config/scripts/orcad-distribution/template/verify-packaged-orcad-template.cjs').verifyPackagedOrcadTemplate('out')"
       - run: node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
       - name: Package unsigned Windows installer
         run: pnpm exec electron-builder --config config/electron-builder.config.cjs --win nsis --x64 --publish never
         env:
           ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+      - name: Extract and verify the final NSIS installer
+        run: |
+          $installer = 'dist/orca-windows-setup.exe'
+          node config/scripts/desktop-distribution/windows/verify-windows-installer-archive.cjs $installer
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $sevenZip = (node config/scripts/archives/seven-zip/resolve-7za-path.mjs).Trim()
+          $dest = Join-Path $env:RUNNER_TEMP 'verified-x64'
+          & $sevenZip x -t7z $installer "-o$dest" -y | Out-Null
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $resources = Join-Path $dest 'resources'
+          node -e "require('./config/scripts/orcad-distribution/template/verify-packaged-orcad-template.cjs').verifyPackagedOrcadTemplate(process.argv[1])" $resources
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $manifest = Get-Content "$resources/orcad-template/orcad-template.json" -Raw | ConvertFrom-Json
+          $targets = $manifest.targets.psobject.Properties.Name + @($manifest.targetAliases.psobject.Properties.Name)
+          if ('linux-x64-glibc217' -notin $targets) { throw 'Missing glibc 2.17 compatibility slot' }
+          "Verified $env:ORCA_LOCAL_BUILD_VERSION from $env:GITHUB_SHA with $($targets -join ', ')" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          $pty = "$resources/node_modules/node-pty/build/Release"
+          foreach ($file in @("$pty/conpty.node", "$pty/conpty/conpty.dll", "$pty/conpty/OpenConsole.exe", "$resources/bin/orca-terminal-host.exe")) {
+            if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing Windows runtime file: $file" }
+          }
       - uses: actions/upload-artifact@v7
         with:
           name: orca-context-windows-x64
