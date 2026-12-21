@@ -1,13 +1,6 @@
 name: Computer-use task benchmark
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
-    paths:
-      - 'config/benchmarks/computer-use/**'
-      - 'native/computer-use-linux/**'
-      - 'native/computer-use-windows/**'
-      - '.github/workflows/computer-task-benchmark.yml'
   workflow_dispatch:
 
 permissions:

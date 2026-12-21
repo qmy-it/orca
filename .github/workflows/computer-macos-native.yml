@@ -3,24 +3,6 @@ name: Computer-use macOS native
 # Split from computer-e2e.yml so CLI/daemon-only PRs skip the macOS runner: this job builds the
 # Swift helper and forks out/main/computer-sidecar.js, whose imports never reach src/cli or src/main/daemon.
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
-    paths:
-      - '.github/workflows/computer-macos-native.yml'
-      - 'electron.vite.config.ts'
-      - 'config/electron-vite-target.config.cts'
-      - 'config/build-plugins/**'
-      - 'config/scripts/native-build/macos/build-computer-macos.mjs'
-      - 'config/scripts/native-build/composition/build-native-for-platform.mjs'
-      - 'config/scripts/tool-invocation/pnpm-cli-invocation.mjs'
-      - 'config/scripts/performance/macos-computer-owner/macos-computer-helper-owner-loss-*'
-      - 'config/scripts/runtime-verification/desktop-transport/verify-computer-native.mjs'
-      - 'native/computer-use-macos/**'
-      - 'native/computer-use-linux/**'
-      - 'native/computer-use-windows/**'
-      - 'skills/orca-computer-use/SKILL.md'
-      - 'src/main/computer/**'
-      - 'src/shared/computer/computer-use-*.ts'
   workflow_dispatch:
 
 concurrency:

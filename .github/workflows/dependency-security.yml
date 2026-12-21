@@ -1,26 +1,6 @@
 name: Dependency security
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
-    paths:
-      - '**/package.json'
-      - '**/pnpm-lock.yaml'
-      - '**/pnpm-workspace.yaml'
-      - '**/.npmrc'
-      - 'native/**/Cargo.toml'
-      - 'native/**/Cargo.lock'
-      - 'config/dependency-security-exceptions.json'
-      - 'config/cargo-deny.toml'
-      - 'config/scripts/dependency-security/**'
-      - 'config/scripts/tool-invocation/pnpm-cli-invocation.mjs'
-      - 'config/pnpmfile.cjs'
-      - '**/patches/**'
-      - '.github/workflows/dependency-security.yml'
-      - '.github/workflows/release-cut.yml'
-      - '.github/actions/install-node-dependencies/**'
-      - '.github/actions/prepare-dependency-audit/**'
-      - 'src/packages/process-host/**'
   workflow_call:
     inputs:
       ref:

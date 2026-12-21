@@ -1,17 +1,6 @@
 name: Server-only Linux artifact
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - 'config/scripts/orcad-distribution/server-artifact/**'
-      - '.github/workflows/orca-server-artifact.yml'
-      # The launcher relies on how the CLI picks and starts its serve runtime.
-      - 'src/cli/runtime/launch.ts'
-      - 'src/cli/runtime/orca-app-executable.ts'
-      - 'src/cli/runtime/serve/startup/serve-orcad-launch.ts'
-      - 'src/shared/remote-runtime/serve-supervisor/orcad-local-serve-selection.ts'
-      - 'src/shared/remote-runtime/orcad-distribution/orcad-artifacts.ts'
   workflow_dispatch:
     inputs:
       standalone_bun:

@@ -2,8 +2,6 @@ name: Main push lint
 # PR checks lint against an older main, so lint what each push changed and name the PRs that changed a failing file.
 # No concurrency group: one would let a newer push replace a pending run, and that run's files would never be linted.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read

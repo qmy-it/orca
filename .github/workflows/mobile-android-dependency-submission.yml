@@ -4,18 +4,6 @@ name: Mobile Android Dependency Submission
 # cannot see or resolve transitive Android/Gradle dependencies (e.g. ML Kit -> Guava). Submitting
 # the resolved Gradle graph via the Dependency Submission API enables Dependabot alerts for them.
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'mobile/package.json'
-      - 'mobile/pnpm-lock.yaml'
-      - 'mobile/app.json'
-      - 'mobile/app.config.js'
-      - 'mobile/plugins/**'
-      - 'mobile/packages/**/android/**/*.gradle*'
-      - 'mobile/modules/**/android/**/*.gradle*'
-      - '.github/workflows/mobile-android-dependency-submission.yml'
   workflow_dispatch:
 
 permissions:

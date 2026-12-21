@@ -2,11 +2,6 @@ name: README Downloads Badge
 
 on:
   workflow_dispatch:
-  release:
-    types:
-      - published
-      - edited
-      - deleted
 
 permissions:
   contents: read
