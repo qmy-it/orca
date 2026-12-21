@@ -10,9 +10,10 @@ import { ConnectorAckReactions } from '../external-conversations/connector-ack-r
 import { rewatchLocal } from '../external-conversations/external-conversation-watch-audiences'
 import type { OutboundFileItem } from '../local-connectors/outbound-files'
 import { clearTrailingPatchTimer, dispatchLarkActivityPatch } from './lark-activity-patch'
-import { hasLarkMessageAttachments, prepareLarkInboundMessage } from './lark-attachments'
 import { notifyLarkDispatchFailed } from './lark-bridge-delivery'
+import { isLarkQuotaExceededError } from './lark-http-transport'
 import { isLarkSendPermissionError, type LarkSendOutcome } from './lark-send-permission'
+import { prepareLarkDispatchInput } from './lark-quoted-message'
 import { larkConversationExternalId, parseLarkConversationExternalId } from './lark-message-text'
 import { sendLarkFiles } from './lark-outbound-files'
 import { answerLarkPrompt, handleLarkPromptSeamEvent } from './lark-prompt-delivery'
@@ -21,12 +22,12 @@ import type { LarkRestClient } from './lark-rest-client'
 import type { LarkPendingPrompt, LarkRoutedMessage, LarkRouter } from './lark-router'
 import type { LarkStateStore } from './lark-state-store'
 import { patchLiveStatusCard } from './lark-status-card-patch'
+import { cancelLarkConversation, settleLarkTurnEnd } from './lark-status-card-updater'
 import {
   bindStatusCardDrainerCallbacks,
   createLarkTurnUi,
-  openLarkTurn,
+  openLarkMessageTurn,
   releaseLarkTurn,
-  toActiveLarkTurnUi,
   type LarkTurnUi
 } from './lark-status-cards'
 import {
@@ -85,6 +86,7 @@ export class LarkBridge {
       replyInThreadDisabled: this.replyInThreadDisabled,
       ...bindStatusCardDrainerCallbacks(this.turnUi, deps.stateStore),
       clearAckReactions: (appId, messageIds) => this.ackReactions.clear(appId, messageIds),
+      onQuotaResume: () => void (this.unwatch && this.startWatching(true)),
       retryBaseMs: deps.outboxRetryBaseMs
     })
   }
@@ -95,9 +97,15 @@ export class LarkBridge {
     const seam = this.unwatch && !replay ? null : this.deps.seam()
     if (seam) {
       this.unwatch = rewatchLocal(seam, this.deps.host(), this.unwatch, (event) => {
-        void this.handleSeamEvent(event).catch((err: unknown) =>
-          console.warn('[lark-bridge] seam event error', err)
-        )
+        void this.handleSeamEvent(event).catch((err: unknown) => {
+          if (isLarkQuotaExceededError(err) && event.kind !== 'snapshot') {
+            void this.drainReplies(
+              parseLarkConversationExternalId(event.conversation.externalId)?.appId
+            )
+          } else {
+            console.warn('[lark-bridge] seam event error', err)
+          }
+        })
       })
     }
   }
@@ -154,20 +162,14 @@ export class LarkBridge {
     if (!seam || !client) {
       return
     }
-    let text = routed.text
-    let images: string[] = []
-    if (hasLarkMessageAttachments(routed.event.msgType, routed.event.content)) {
-      const prepared = await prepareLarkInboundMessage({
-        client,
-        event: routed.event,
-        text,
-        agent: routed.bot.agent,
-        ensureChat: () => this.deps.host().chat?.ensure()
-      })
-      if (!prepared.text) {
-        return
-      }
-      ;({ text, images } = prepared)
+    const prepared = await prepareLarkDispatchInput({
+      ...this.deps,
+      client,
+      routed,
+      ensureChat: () => this.deps.host().chat?.ensure()
+    })
+    if (!prepared) {
+      return
     }
     const { appId } = routed.app
     const { messageId } = routed.event
@@ -185,50 +187,52 @@ export class LarkBridge {
       })
     const externalId = larkConversationExternalId(appId, containerId)
     this.ackReactions.setConversation(appId, messageId, externalId)
-    const turn = await openLarkTurn(this.turnUi, this.deps.stateStore, client, {
-      accountId: appId,
-      externalId,
-      deliveryId: messageId,
-      existingStatusRef: statusMessageId,
-      meta: {
-        appId,
-        botName: routed.bot.name,
-        chatId: routed.event.chatId,
-        replyToMessageId: routed.isGroup ? replyToMessageId : undefined,
-        isGroup: routed.isGroup,
-        inboundMessageId: messageId
-      }
-    })
-    let result: Awaited<ReturnType<typeof deliverLarkTopicTurn>>
-    try {
-      result = await deliverLarkTopicTurn({
-        ...this.deps,
+    const existing = statusMessageId ? undefined : this.turnUi.activeSlot(externalId)
+    const openTurn = () =>
+      openLarkMessageTurn(
+        this.turnUi,
+        this.deps.stateStore,
         client,
-        host: this.deps.host(),
-        seam,
-        containerId,
-        externalId,
         routed,
-        text,
-        images,
-        existingThread,
-        timeoutMs: this.deps.topicHistoryTimeoutMs,
-        now: this.now
-      })
-    } catch (error) {
-      await releaseLarkTurn(this.turnUi, externalId, turn, false)
+        externalId,
+        statusMessageId,
+        replyToMessageId
+      )
+    const turn = existing ? undefined : await openTurn()
+    const { delivery, markAccepted } = await deliverLarkTopicTurn({
+      ...this.deps,
+      client,
+      host: this.deps.host(),
+      seam,
+      containerId,
+      externalId,
+      routed,
+      ...prepared,
+      existingThread,
+      timeoutMs: this.deps.topicHistoryTimeoutMs,
+      now: this.now
+    }).catch(async (error: unknown) => {
+      if (turn) {
+        await releaseLarkTurn(this.turnUi, externalId, turn, false)
+      }
       throw error
-    }
-    const { delivery, markAccepted } = result
+    })
     if (delivery.outcome === 'accepted') {
       markAccepted()
-    }
-    if (delivery.outcome !== 'accepted' || delivery.inTurn) {
-      await releaseLarkTurn(this.turnUi, externalId, turn, delivery.outcome === 'accepted')
-      if (delivery.outcome !== 'accepted') {
-        await this.ackReactions.clear(appId, [messageId])
+      if (existing && (await this.turnUi.joinSlot(existing, messageId))) {
+        return
       }
+      if (!turn) {
+        await openTurn()
+      } else if (delivery.inTurn) {
+        await releaseLarkTurn(this.turnUi, externalId, turn, true)
+      }
+      return
     }
+    if (turn) {
+      await releaseLarkTurn(this.turnUi, externalId, turn, false)
+    }
+    await this.ackReactions.clear(appId, [messageId])
   }
 
   answerPrompt(prompt: LarkPendingPrompt, optionId: string, actorOpenId: string): Promise<boolean> {
@@ -243,25 +247,8 @@ export class LarkBridge {
     })
   }
 
-  async cancelConversation(appId: string, externalId: string, openMessageId?: string) {
-    const seam = this.deps.seam()
-    const parsed = parseLarkConversationExternalId(externalId)
-    if (!seam || !parsed || parsed.appId !== appId) {
-      return false
-    }
-    const thread = this.deps.stateStore.findThread(appId, { rootMessageId: parsed.containerId })
-    const canonical = thread ? larkConversationExternalId(appId, thread.threadId) : externalId
-    const target = this.turnUi.resolveStopByStatus(appId, canonical, openMessageId)
-    if (!target) {
-      return false
-    }
-    const res = await seam.cancel(
-      this.deps.host(),
-      { source: 'lark', externalId: canonical },
-      `stop_${appId}_${this.now()}`,
-      target.turnId
-    )
-    return res.outcome === 'accepted'
+  cancelConversation(appId: string, extId: string, msgId?: string, turnId?: number) {
+    return cancelLarkConversation(this.deps, this.turnUi, appId, extId, this.now(), msgId, turnId)
   }
 
   private async handleSeamEvent(event: ConversationSnapshot | ConversationEvent): Promise<void> {
@@ -311,9 +298,15 @@ export class LarkBridge {
       return
     }
     if (event.kind === 'turn-ended') {
-      const ended = this.turnUi.shiftTurn(externalId)
-      const active = ended ? toActiveLarkTurnUi(ended) : undefined
-      await this.drainer.handleTurnEnded(parsed.appId, event, active, this.now())
+      await settleLarkTurnEnd(
+        this.turnUi,
+        this.ackReactions,
+        this.drainer,
+        parsed.appId,
+        event,
+        Boolean(this.deps.replyJournal?.()),
+        this.now()
+      )
     }
   }
 }

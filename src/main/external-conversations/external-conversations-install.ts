@@ -27,6 +27,7 @@ import {
 import { markThreadSeen } from './external-conversation-link-writes'
 import { savedSlackLeave } from './connector-acknowledgement'
 import { ExternalConversationSeam } from './external-conversation-seam'
+import type { UnlinkedConversation } from './external-conversation-host'
 import { conversationReplyFill, journalAskedByOwner } from './external-conversation-reply-fill'
 import { usageLimitReplyPause } from './external-conversation-reply-pause'
 import { liveEmptyTurnRetry } from './external-conversation-reply-empty-retry'
@@ -66,6 +67,7 @@ export function installExternalConversations(
     onWorktreeLifecycle: (listener: (event: RuntimeWorktreeLifecycleEvent) => void) => () => void
     agentTransitions: Pick<AgentTransitionDetector, 'latestRow' | 'subscribe'>
     onConversationLinked?: () => void
+    onConversationUnlinked?: (dropped: UnlinkedConversation) => void
     ensureStructuredAgentSessionHost?: () => Promise<unknown>
     /** Settles once this start continued what the last run cut, naming what it did not. */
     structuredAgentSessionLaunchContinuation?: {
@@ -79,10 +81,9 @@ export function installExternalConversations(
           reply: LeaveLinesCloud['reply']
         })
       | null
-    telegramHost?: {
-      repliesFilled(): void
-    } | null
+    telegramHost?: { repliesFilled(): void } | null
     larkHost?: { repliesFilled(): void; placeNames?: { resolve: LarkPlaceNameResolver } } | null
+    botItems?: { slackDrain?: { onConversationSettled(externalId?: string): void } | null }
   }
 ): {
   current(): ExternalConversationSeam | null
@@ -173,6 +174,8 @@ export function installExternalConversations(
       readHookRow: (paneKey) => runtime.agentTransitions.latestRow(paneKey),
       onAgentPaneChange: (listener) => runtime.agentTransitions.subscribe(listener),
       onLinked: () => runtime.onConversationLinked?.(),
+      onUnlinked: (dropped) => runtime.onConversationUnlinked?.(dropped),
+      onTurnEndSettled: (id) => runtime.botItems?.slackDrain?.onConversationSettled(id),
       chatHost: getStructuredAgentSessionHost,
       askerImages: connectorTurnImages({
         cloud: () => runtime.getConnectorCloud?.() ?? null

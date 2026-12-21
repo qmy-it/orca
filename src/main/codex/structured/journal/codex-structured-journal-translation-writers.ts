@@ -95,6 +95,17 @@ export function createCodexJournalTranslatorWriters(deps: CodexJournalTranslator
     genericFrames,
     items,
     contextUsage,
+    recordUsage(
+      event: Extract<CodexStructuredSessionEvent, { type: 'notification' }>,
+      item: boolean
+    ) {
+      const { threadId, params, method } = event
+      const capturedAt = event.observedAt ?? deps.now?.() ?? Date.now()
+      contextUsage.record(
+        { activeTurns, attributionFor, threadId, params, capturedAt },
+        item ? method : undefined
+      )
+    },
     resetActivity,
     publishActivity,
     resetActivityReader: (threadId: string) => {

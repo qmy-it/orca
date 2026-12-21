@@ -49,6 +49,7 @@ function createCodexTranslation(
     genericFrames,
     items,
     contextUsage,
+    recordUsage,
     resetActivity,
     publishActivity,
     resetActivityReader,
@@ -170,6 +171,7 @@ function createCodexTranslation(
         contextUsage.sessionSettled(event.sessionId, settledTurnIds)
         clearActivity()
         items.activeItems.clear()
+        items.openText.clear()
         prompts.pending.clear()
         turnBoundaries.clear()
         compactions.clear()
@@ -177,10 +179,10 @@ function createCodexTranslation(
         return CODEX_JOURNAL_ADMITTED
       }
       if (event.type === 'notification') {
-        const { method, threadId, params } = event
+        const { method, threadId, params, dispatchSequenceAtReceipt } = event
         const primary = threadId === primaryThreadId
-        const live = primary && !deps.historyImport && event.dispatchSequenceAtReceipt !== -1
-        const streamResult = items.streams.handle(threadId, method, params)
+        const live = primary && !deps.historyImport && dispatchSequenceAtReceipt !== -1
+        const streamResult = items.openText.handleStream(event)
         if (streamResult.handled) {
           if (live && streamResult.admission.accepted && method === 'item/agentMessage/delta') {
             contextUsage.textDelta(params, event.observedAt ?? deps.now?.() ?? Date.now())
@@ -193,14 +195,14 @@ function createCodexTranslation(
           compactions.observeUsage(threadId, params)
         }
         if ((primary && usage) || item) {
-          const capturedAt = event.observedAt ?? deps.now?.() ?? Date.now()
-          contextUsage.record(
-            { activeTurns, attributionFor, threadId, params, capturedAt },
-            item ? method : undefined
-          )
+          recordUsage(event, item)
         }
         if (usage) {
           return publishActivity(event, CODEX_JOURNAL_ADMITTED)
+        }
+        const discarded = items.openText.discardBeforeFlush(event)
+        if (!discarded.accepted) {
+          return discarded
         }
       }
       const streamAdmission = flushStreams('threadId' in event ? event.threadId : undefined)
@@ -238,6 +240,7 @@ function createCodexTranslation(
         const admission = turnBoundaries.complete(event)
         if (admission.accepted && turnId) {
           genericFrames.forgetTurnFailure(event.threadId, turnId)
+          items.openText.forgetTurn(event.threadId, turnId)
         }
         return admission
       }

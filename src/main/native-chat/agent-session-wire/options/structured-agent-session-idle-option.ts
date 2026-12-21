@@ -5,6 +5,22 @@ import { contextStructuredAgentSessionCurrentWork } from '../observations/struct
 import { structuredAgentSessionSendBlock } from '../operations/structured-agent-session-send-preparation'
 import { notePickedSessionLaunchOption } from './structured-agent-session-launch-reset'
 
+export function scheduleIdleOptionConfirmation(
+  context: StructuredAgentSessionMutationContext,
+  ctx: AgentSessionTurnContext,
+  input: { key: string; value: string }
+): void {
+  const confirming = confirmIdleStructuredAgentSessionOption(context, ctx, input)
+  context.trackProviderOperation?.(confirming)
+  void confirming.catch((error) => {
+    ctx.logger.warn('confirming idle session metadata failed', {
+      scope: 'idle-option',
+      sessionId: ctx.sessionId,
+      error
+    })
+  })
+}
+
 /** Reserve under admission; provider work and its readback never hold that lane. */
 export async function confirmIdleStructuredAgentSessionOption(
   context: StructuredAgentSessionMutationContext,
