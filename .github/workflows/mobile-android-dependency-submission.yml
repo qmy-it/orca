@@ -16,8 +16,6 @@ on:
       - 'mobile/packages/**/android/**/*.gradle*'
       - 'mobile/modules/**/android/**/*.gradle*'
       - '.github/workflows/mobile-android-dependency-submission.yml'
-  schedule:
-    - cron: '0 6 * * 1'
   workflow_dispatch:
 
 permissions:
