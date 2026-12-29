@@ -19,6 +19,8 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=4096
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
+      - name: Keep repository files in LF format
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -33,6 +35,9 @@ jobs:
           cache-dependency-path: |
             pnpm-lock.yaml
             mobile/pnpm-lock.yaml
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: config/.bun-version
       - name: Use the checked-out release version
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
