@@ -8,15 +8,7 @@ permissions:
   actions: read
 
 jobs:
-  orcad-template:
-    uses: ./.github/workflows/qualified-orcad-template.yml
-    with:
-      ref: ${{ github.sha }}
-      standalone_bun: ${{ vars.ORCA_ORCAD_STANDALONE_BUN == 'true' }}
-      reuse_windows_prebuild_cache: true
-
   windows:
-    needs: orcad-template
     runs-on: windows-2022
     timeout-minutes: 90
     env:
@@ -30,7 +22,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-          fetch-depth: 3
+          fetch-depth: 10
       - uses: pnpm/setup@v2
         with:
           install: false
@@ -54,10 +46,28 @@ jobs:
           pnpm check:changed --base=v1.4.326
       - run: pnpm test src/main/native-chat/agent-session-wire/options/codex-context-window.test.ts src/main/codex/structured/launch/codex-structured-launch-resolution.test.ts src/main/codex/structured/journal/codex-session-meter.test.ts src/main/codex/structured/journal/codex-structured-journal-items.test.ts --maxWorkers=2
       - run: pnpm build:release
-      - uses: actions/download-artifact@v8
-        with:
-          name: orcad-template
-          path: out/orcad-template
+      - name: Rebuild the remote template from the official Windows release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $download = Join-Path $env:RUNNER_TEMP 'official-orca'
+          gh release download "v$version" --repo stablyai/orca --pattern orca-windows-setup.exe --pattern latest.yml --dir $download
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $metadata = Get-Content (Join-Path $download 'latest.yml')
+          if (($metadata | Select-String '^version: (.+)$').Matches.Groups[1].Value -ne $version) { throw 'Official release version mismatch' }
+          $expected = ($metadata | Select-String '^sha512: (.+)$').Matches.Groups[1].Value
+          $installer = Join-Path $download 'orca-windows-setup.exe'
+          $stream = [System.IO.File]::OpenRead($installer)
+          try { $actual = [Convert]::ToBase64String([System.Security.Cryptography.SHA512]::HashData($stream)) }
+          finally { $stream.Dispose() }
+          if (!$expected -or $actual -ne $expected) { throw 'Official installer checksum mismatch' }
+          $sevenZip = (node config/scripts/archives/seven-zip/resolve-7za-path.mjs).Trim()
+          $extracted = Join-Path $env:RUNNER_TEMP 'official-extracted'
+          & $sevenZip x -t7z $installer "-o$extracted" -y 'resources/*'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node config/scripts/orcad-distribution/template/rebase-official-orcad-template.mjs (Join-Path $extracted 'resources') out
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Check the missing-template guard and the merged server payload
         run: |
           node -e "const t=require('./config/scripts/orcad-distribution/template/packaged-orcad-template.cjs'); require('node:assert/strict').throws(()=>t.assertOrcadTemplateBuilt('missing-template-test'), /ORCA_REQUIRE_ORCAD_TEMPLATE=1 but .* is missing/); t.assertOrcadTemplateBuilt()"
