@@ -54,7 +54,7 @@ export function createCodexJournalTranslatorWriters(deps: CodexJournalTranslator
     (threadId, turnId) => genericFrames.suppress(threadId, turnId),
     (threadId) => executions.label(threadId)
   )
-  const contextUsage = new CodexContextUsageTracker(deps.sink)
+  const contextUsage = new CodexContextUsageTracker(deps.sink, deps.usageModel)
   const compactions = new CodexJournalCompactions(
     deps.sink,
     activeTurn,

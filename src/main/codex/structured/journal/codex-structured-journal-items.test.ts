@@ -21,6 +21,54 @@ import {
 import { agentJournalItemKey } from '../../../../shared/agent-session/journal/agent-session-journal-item-key'
 import { createCodexJournalTranslator } from './codex-structured-journal-translation'
 
+it('does not count replayed text as live Codex output', () => {
+  let replaying = false
+  const live: unknown[] = []
+  const translator = createCodexJournalTranslator({
+    primaryThreadId: () => 't',
+    historicalReplay: () => replaying,
+    sink: {
+      appendItem: () => {},
+      appendTombstone: () => {},
+      publish: () => {},
+      setContextUsage: (usage) => live.push(usage)
+    }
+  })
+  const send = (method: string, params: Record<string, unknown>, observedAt: number) =>
+    translator.handle({
+      type: 'notification',
+      sessionId: 's',
+      threadId: 't',
+      method,
+      params: { threadId: 't', turnId: 'turn-1', ...params },
+      observedAt
+    })
+  send('turn/started', { turn: { id: 'turn-1' } }, 1)
+  send(
+    'thread/tokenUsage/updated',
+    {
+      tokenUsage: {
+        last: { totalTokens: 500 },
+        modelContextWindow: 475000,
+        total: { inputTokens: 1000, cachedInputTokens: 800, outputTokens: 100 }
+      }
+    },
+    2
+  )
+  send('item/started', { item: { type: 'agentMessage', id: 'a', text: '' } }, 3)
+  send('item/agentMessage/delta', { itemId: 'a', delta: 'first' }, 1000)
+  send('item/agentMessage/delta', { itemId: 'a', delta: '12345678' }, 2000)
+  expect(live.at(-1)).toMatchObject({ used: { codexUsage: { liveTps: 2 } } })
+  const beforeReplay = live.length
+  replaying = true
+  send('item/agentMessage/delta', { itemId: 'a', delta: 'replayed' }, 3000)
+  expect(live).toHaveLength(beforeReplay)
+  replaying = false
+  send('item/agentMessage/delta', { itemId: 'a', delta: '12345678' }, 4000)
+  expect(live.at(-1)).toMatchObject({ used: { codexUsage: { liveTps: 1 } } })
+  translator.dispose()
+})
+
 it('keeps a reply whose item id a provider reuses in a later turn as its own row', () => {
   const rows = new Map<string, unknown>()
   const translator = createCodexJournalTranslator({

@@ -53,6 +53,7 @@ describe('codexStructuredLaunchPart host-list name reservation', () => {
     const record = {
       ...agentSessionRecordFixture(),
       provider: 'codex',
+      options: { contextWindow: '500000' },
       providerHandleChain: [],
       accountHome: agentSessionAccountHome(CODEX_STRUCTURED_AGENT, accountHome)
     }
@@ -96,5 +97,6 @@ describe('codexStructuredLaunchPart host-list name reservation', () => {
     expect(launch.permissionPolicy).toEqual(codexStructuredPermissionPolicy('ask'))
     expect(launch.prefixArgs).toEqual(['--search'])
     expect(launch.args).not.toContain('--yolo')
+    expect(launch.threadConfig?.model_context_window).toBe(500000)
   })
 })

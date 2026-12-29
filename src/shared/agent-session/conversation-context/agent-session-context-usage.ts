@@ -32,6 +32,7 @@ export type AgentSessionContextUsageCategory = {
 
 /** The provider's own `/context` answer. */
 export type AgentSessionContextReport = {
+  codexUsage?: CodexSessionUsage
   /** Model the report was measured for. */
   model: string
   usedTokens: number
@@ -42,6 +43,19 @@ export type AgentSessionContextReport = {
   autoCompactAtTokens?: number
   categories: AgentSessionContextUsageCategory[]
   capturedAt: number
+}
+
+export type CodexSessionUsage = {
+  inputTokens: number
+  cachedInputTokens: number
+  outputTokens: number
+  costUsd: number | null
+  averageTps: number | null
+  sampledMs: number
+  measuredTokens?: number
+  reasoningTokens?: number
+  lastTps?: number
+  liveTps?: number
 }
 
 /** The main thread's window. After a model change the writer holds estimates until a new one lands. */
@@ -104,6 +118,16 @@ function sameContextUsed(
       left.windowTokens === right.windowTokens &&
       left.percentage === right.percentage &&
       left.autoCompactAtTokens === right.autoCompactAtTokens &&
+      left.codexUsage?.inputTokens === right.codexUsage?.inputTokens &&
+      left.codexUsage?.cachedInputTokens === right.codexUsage?.cachedInputTokens &&
+      left.codexUsage?.outputTokens === right.codexUsage?.outputTokens &&
+      left.codexUsage?.costUsd === right.codexUsage?.costUsd &&
+      left.codexUsage?.averageTps === right.codexUsage?.averageTps &&
+      left.codexUsage?.sampledMs === right.codexUsage?.sampledMs &&
+      left.codexUsage?.measuredTokens === right.codexUsage?.measuredTokens &&
+      left.codexUsage?.reasoningTokens === right.codexUsage?.reasoningTokens &&
+      left.codexUsage?.lastTps === right.codexUsage?.lastTps &&
+      left.codexUsage?.liveTps === right.codexUsage?.liveTps &&
       left.categories.length === right.categories.length &&
       left.categories.every(
         (category, index) =>

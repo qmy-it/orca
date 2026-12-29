@@ -48,7 +48,7 @@ import type { CodexStructuredLaunch } from '../session-lifecycle/codex-structure
 import { codexStructuredPermissionPolicy } from '../../../../shared/agent-launch/permissions/codex-permission-policy'
 import * as launchArgs from './codex-structured-launch-args'
 import { codexReadOnlyThreadConfig } from '../prompts/codex-read-only-thread-config'
-
+import { codexWindowConfig } from '#shared/agent-session/options/codex-context-window'
 import {
   LEGACY_NATIVE_CHAT_VISUALS_DIR_ENV,
   NATIVE_CHAT_SCRATCH_DIR_ENV,
@@ -246,6 +246,7 @@ export function codexStructuredLaunchPart(
     if (offered.front !== null && !tools.usesRelay) {
       pinProviderRelayFront(record.sessionId, null)
     }
+    const windowConfig = codexWindowConfig(record.options?.contextWindow)
     const threadConfig = basis.readOnly
       ? codexReadOnlyThreadConfig(basis.readOnly)
       : tools.servers.length > 0
@@ -306,7 +307,9 @@ export function codexStructuredLaunchPart(
                 basis.linkedSkillsRefused(linkedSkillsSection(linkedSkills, linkedSkills.projects))
             }
           : {}),
-        ...(threadConfig ? { threadConfig } : {}),
+        ...(threadConfig || windowConfig
+          ? { threadConfig: { ...threadConfig, ...windowConfig } }
+          : {}),
         ...(basis.readOnly && threadConfig ? { readOnly: basis.readOnly } : {}),
         ...(basis.readOnly ? { ephemeral: true as const } : {}),
         ...(!basis.readOnly && deps.backgroundCompaction?.() === true

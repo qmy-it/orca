@@ -335,7 +335,14 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
             // A room's ring holds its place: folding it away would move it, or leave an empty menu.
             priority: room?.holdsContextUsage ? undefined : 0,
             content: contextUsage ? (
-              <NativeChatContextUsageRing usage={contextUsage} />
+              <NativeChatContextUsageRing
+                usage={contextUsage}
+                windowOption={sessionOptionsSnapshot.find(
+                  (option) => option.id === 'contextWindow'
+                )}
+                surface={sessionOptionsSurface}
+                working={isWorking}
+              />
             ) : (
               <span aria-hidden className="size-7 pointer-coarse:size-11" />
             )

@@ -2,9 +2,6 @@ name: Mobile iOS Release
 
 # Release iOS independently so App Store review cannot block Android.
 on:
-  push:
-    tags:
-      - 'mobile-ios-v*'
   workflow_dispatch:
     inputs:
       bump_patch_version:

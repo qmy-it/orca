@@ -5,6 +5,7 @@ import {
   type AgentSessionContextUsage,
   type AgentSessionContextUsageCategory,
   type AgentSessionContextUsed,
+  type CodexSessionUsage,
   type AgentSessionContextWindow
 } from './agent-session-context-usage'
 import type { AgentJournalRenderItem } from '../journal/agent-session-journal-types'
@@ -16,6 +17,7 @@ import {
 } from './agent-session-context-clear'
 
 export type StructuredAgentContextUsage = {
+  codexUsage?: CodexSessionUsage
   /** Null, with the window, when the provider states only a percentage. */
   usedTokens: number | null
   windowTokens: number | null
@@ -125,7 +127,8 @@ function summarizeStructuredAgentContextFacts({
       windowTokens: fact.windowTokens,
       percentage: fact.percentage,
       estimated: false,
-      categories: fact.categories
+      categories: fact.categories,
+      ...(fact.codexUsage ? { codexUsage: fact.codexUsage } : {})
     }
   }
   if (fact?.kind === 'percentage') {

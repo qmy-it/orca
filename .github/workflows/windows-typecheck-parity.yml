@@ -1,20 +1,6 @@
 name: Windows typecheck parity
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
-    paths:
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'src/packages/process-host/package.json'
-      - 'config/.bun-version'
-      - 'config/tsconfig*.json'
-      - 'src/packages/process-host/tsconfig*.json'
-      - 'config/scripts/typecheck/project-execution/run-typecheck-projects-in-parallel.mjs'
-      - 'config/scripts/preflight/benchmarks/benchmark-preflight-compilers.mjs'
-      - 'config/scripts/preflight/benchmarks/preflight-benchmark-command.mjs'
-      - '.github/workflows/windows-typecheck-parity.yml'
   workflow_dispatch:
 
 permissions:

@@ -3,9 +3,6 @@ name: Mobile Android Release
 # Release Android independently so App Store review cannot block its shipping cadence.
 # dev.orca.app ships on Google Play and as an APK on GitHub; both are the same Play-signed build.
 on:
-  push:
-    tags:
-      - 'android-v*'
   workflow_dispatch:
     inputs:
       release_version:
