@@ -78,9 +78,6 @@ on:
         required: false
         type: boolean
         default: false
-  schedule:
-    # One complete daily reference run; targeted PR coverage remains unchanged.
-    - cron: '0 17 * * *'
 
 env:
   ORCA_E2E_INSTALL_PATHS: |

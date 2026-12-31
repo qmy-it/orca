@@ -1,23 +1,7 @@
 name: Warm Bun typecheck cache
 
 on:
-  schedule:
-    - cron: '41 * * * *'
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/ci-typecheck-cache.yml'
-      - '.github/actions/install-node-dependencies/**'
-      - 'config/.bun-version'
-      - 'config/tsconfig*.json'
-      - 'config/scripts/typecheck/project-execution/**'
-      - 'config/pnpmfile.cjs'
-      - 'config/patches/**'
-      - 'src/packages/process-host/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
 
 permissions:
   contents: read

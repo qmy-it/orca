@@ -66,6 +66,7 @@ export type StructuredAgentSessionOptionState = AgentSessionChildPermissionField
   permissionMode: string | null
   /** Permission modes advertised by the host for dynamic/custom agents. */
   permissionModes?: readonly AgentChatPermissionMode[] | null
+  contextWindow?: string
   interactionModeSupported?: boolean
   reportedPermissionMode?: string | null
   permissionOwnSupported?: boolean | null
@@ -246,6 +247,7 @@ export function applyStructuredAgentSessionOptions(
         ? result.listedModelIds
         : undefined,
     permissionMode: result.current.permissionMode ?? null,
+    contextWindow: result.current.contextWindow,
     reportedPermissionMode: result.current.reportedPermissionMode
   }
 }
@@ -264,6 +266,9 @@ export function commitStructuredAgentSessionOption(
   }
   if (id === AGENT_CHAT_PERMISSION_MODE_OPTION_ID) {
     return { ...state, permissionMode: value, reportedPermissionMode: undefined }
+  }
+  if (id === 'contextWindow') {
+    return { ...state, contextWindow: value }
   }
   if (!state.catalog && id !== 'interactionMode') {
     return state

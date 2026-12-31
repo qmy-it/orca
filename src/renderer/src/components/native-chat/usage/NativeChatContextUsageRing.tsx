@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { Button } from '@/components/ui/button'
+import type {
+  SessionOptionDescriptor,
+  SessionOptionsSurface
+} from '#shared/native-chat/input/native-chat-session-options'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -20,7 +25,7 @@ const HOVER_OPEN_DELAY_MS = 150
 const HOVER_CLOSE_DELAY_MS = 100
 
 /** Card open state where only mouse hover waits, to open and to close; any explicit change drops a pending hover. */
-function useContextCardOpen(): {
+export function useContextCardOpen(): {
   open: boolean
   setOpen: (next: boolean) => void
   setOpenAfterHover: (next: boolean) => void
@@ -166,14 +171,21 @@ function ContextUsageCard({
   usage,
   label,
   percent,
-  scrollerRef
+  scrollerRef,
+  windowOption,
+  surface,
+  working
 }: {
   usage: NativeChatContextUsageSummary
   label: string
   percent: string
   scrollerRef: RefObject<HTMLDivElement | null>
+  windowOption?: SessionOptionDescriptor
+  surface?: SessionOptionsSurface | null
+  working?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const picker = windowOption?.kind.type === 'select' ? windowOption.kind : null
   const { filled, critical, tokens } = contextUsageRingReadout(usage)
   const rows = keyContextUsageRows(usage.rows)
   const inGroup = (group: ReturnType<typeof contextUsageRowGroup>): KeyedRow[] =>
@@ -240,13 +252,62 @@ function ContextUsageCard({
           ) : null}
         </div>
       </div>
-      {rows.length > 0 || usage.estimated ? (
+      {rows.length > 0 || usage.estimated || (picker && surface) ? (
         <div
           ref={scrollerRef}
           className="scrollbar-sleek min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none"
         >
           {/* As wide as the card, so a scrollbar covers padding instead of shifting the values. */}
           <div className="w-[100cqi]">
+            {picker && windowOption && surface ? (
+              <fieldset className="mx-4 mt-3 border-t border-border pt-3">
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-xs font-medium">
+                    {t('components.native-chat.contextUsage.window', 'Window for this chat')}
+                  </span>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant={picker.currentValue === 'default' ? 'secondary' : 'ghost'}
+                    aria-pressed={picker.currentValue === 'default'}
+                    disabled={
+                      working || !windowOption.settable || picker.currentValue === 'default'
+                    }
+                    onClick={() => void surface.setOption(windowOption.id, 'default')}
+                  >
+                    {t('components.native-chat.contextUsage.defaultWindow', 'Default')}
+                  </Button>
+                </div>
+                <div className="grid grid-cols-3 gap-1">
+                  {picker.choices
+                    .filter((choice) => choice.value !== 'default')
+                    .map((choice) => (
+                      <Button
+                        key={choice.value}
+                        type="button"
+                        size="xs"
+                        variant={picker.currentValue === choice.value ? 'default' : 'outline'}
+                        aria-pressed={picker.currentValue === choice.value}
+                        disabled={working || !windowOption.settable}
+                        onClick={() => void surface.setOption(windowOption.id, choice.value)}
+                      >
+                        {choice.label}
+                      </Button>
+                    ))}
+                </div>
+                <p className="mt-2 pb-3 text-2xs text-muted-foreground">
+                  {working
+                    ? t(
+                        'components.native-chat.contextUsage.wait',
+                        'Wait until this chat finishes to change the window.'
+                      )
+                    : t(
+                        'components.native-chat.contextUsage.nextTurn',
+                        'Applies to the next message. The model may limit usable context.'
+                      )}
+                </p>
+              </fieldset>
+            ) : null}
             {used.length > 0 ? (
               <div className="px-4 pt-3 last:pb-4">
                 <ContextUsageRowList rows={used} swatch={rowColor} />
@@ -313,9 +374,15 @@ function scrollCardByKey(
 
 /** Composer ring for context-window usage; hover, click, tap, or Enter shows the provider's breakdown. */
 export function NativeChatContextUsageRing({
-  usage
+  usage,
+  windowOption,
+  surface,
+  working
 }: {
   usage: NativeChatContextUsageSummary
+  windowOption?: SessionOptionDescriptor
+  surface?: SessionOptionsSurface | null
+  working?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const { filled, critical, tokens } = contextUsageRingReadout(usage)
@@ -415,6 +482,9 @@ export function NativeChatContextUsageRing({
             label={label}
             percent={percent}
             scrollerRef={cardScroller}
+            windowOption={windowOption}
+            surface={surface}
+            working={working}
           />
         </PopoverContent>
       </Popover>

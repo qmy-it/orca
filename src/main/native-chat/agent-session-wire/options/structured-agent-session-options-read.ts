@@ -191,6 +191,7 @@ export async function readStructuredAgentSessionOptions(
       : {}),
     current: {
       ...current,
+      ...(agent === 'codex' ? { contextWindow: record?.options?.contextWindow ?? 'default' } : {}),
       acceptedInputSources,
       reportedModel: undefined,
       ...(reportedEffort !== undefined ? { reportedEffort } : {}),

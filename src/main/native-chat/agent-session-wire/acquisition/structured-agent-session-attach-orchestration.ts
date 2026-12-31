@@ -9,6 +9,7 @@ import {
 import { prepareStructuredAgentSessionAttach } from './structured-agent-session-attach-preparation'
 import {
   publishAttachedChild,
+  drainPriorSession,
   readBoundChildRewind,
   type AttachAttempt
 } from './structured-agent-session-attach-publish'
@@ -159,11 +160,11 @@ async function runAttachUnderAbort(
       eventSink: attemptSink.sink,
       // Drain superseded writes before starting a new child.
       onAcquiring: async () => {
-        const barrier = await lock.wait(
-          Promise.resolve(context.runtimeState.currentEventSink(sessionId)?.drained())
-        )
-        if (barrier && !barrier.ok) {
-          throw barrier.error
+        await drainPriorSession(context, sessionId, lock)
+        const journal = priorRecord && context.sessions.get(sessionId)?.journal
+        if (params.agent === 'codex' && journal) {
+          const { contextUsage } = await lock.wait(journal.reads.optionsContext(true))
+          attemptSink.sink.initialContextUsage = contextUsage
         }
         if (params.agent === 'claude') {
           // The translator classifies against the reserved conversation's actual saved facts.

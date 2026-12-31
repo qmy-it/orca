@@ -13,6 +13,7 @@ import { writeAgentJournalTurnRow } from '../../../native-chat/agent-session-tim
 import { TurnContextUsageThrottle } from '../../../native-chat/agent-session-timeline/turn-context-usage-throttle'
 import type { StructuredAgentSessionEventSink } from '../../../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
 import { readRecord } from '../../app-server/codex-item-field-readers'
+import { CodexSessionMeter } from './codex-session-meter'
 import type { CodexJournalActiveTurns } from './codex-structured-journal-translation-turn-state'
 import { readCodexTurnId } from '../../app-server/codex-structured-thread-facts'
 import type { CodexRowAttribution } from '../background-work/codex-subagent-linkage'
@@ -82,7 +83,12 @@ export class CodexContextUsageTracker {
   private readonly releaseFlush: (() => void) | undefined
   private livePublished = false
 
-  constructor(private readonly sink: StructuredAgentSessionEventSink) {
+  private readonly meter: CodexSessionMeter
+  constructor(
+    private readonly sink: StructuredAgentSessionEventSink,
+    private readonly usageModel?: () => string | null
+  ) {
+    this.meter = new CodexSessionMeter(sink.initialContextUsage?.used)
     this.releaseFlush = sink.bindLiveText?.({
       read: () => [],
       has: () => this.throttle.hasPending,
@@ -91,12 +97,42 @@ export class CodexContextUsageTracker {
     })
   }
 
-  record(input: CodexContextUsageRecordInput): void {
+  textDelta(params: unknown, at: number): void {
+    const used = this.meter.delta(params, at)
+    if (used) {
+      this.publishLiveContextUsage({ used })
+    }
+  }
+
+  record(input: CodexContextUsageRecordInput, itemMethod?: string): void {
+    if (itemMethod) {
+      const used = this.meter.item(itemMethod, input.params, input.capturedAt)
+      if (used) {
+        const identity = resolveCodexContextTurnIdentity(input)
+        // A completion can precede this turn's first usage frame. Don't copy the prior window.
+        if (identity && this.latestByTurn.has(agentJournalItemKey(identity))) {
+          this.write(input, { used }, identity)
+        }
+      }
+      return
+    }
     const contextUsage = readCodexContextUsage(input.params, input.capturedAt)
     if (!contextUsage) {
       return
     }
-    const identity = resolveCodexContextTurnIdentity(input)
+    if (contextUsage.used?.kind === 'report') {
+      this.meter.update(contextUsage.used, input.params, this.usageModel?.() ?? null)
+    } else {
+      this.meter.clearReport()
+    }
+    this.write(input, contextUsage)
+  }
+
+  private write(
+    input: CodexContextUsageRecordInput,
+    contextUsage: AgentSessionContextUsage,
+    identity = resolveCodexContextTurnIdentity(input)
+  ): void {
     if (!identity || contextUsage.used?.kind !== 'report') {
       if (identity) {
         const turnKey = agentJournalItemKey(identity)
@@ -132,12 +168,6 @@ export class CodexContextUsageTracker {
       return
     }
     this.publishLiveContextUsage(contextUsage)
-  }
-
-  recordPrimary(primaryThreadId: string | null, input: CodexContextUsageRecordInput): void {
-    if (input.threadId === primaryThreadId) {
-      this.record(input)
-    }
   }
 
   settledLifecycle(
@@ -221,6 +251,7 @@ export class CodexContextUsageTracker {
   }
 
   compacted(): void {
+    this.meter.clearReport()
     this.throttle.clear()
     this.latestByTurn.clear()
     this.clearLiveContextUsage()
